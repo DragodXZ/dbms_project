@@ -1,0 +1,202 @@
+Pager usage is off.
+=== Q1  Top 10 DRGs by discharges, 2024 (join + group + order)
+ drg_cd |                                    drg_desc                                    | discharges 
+--------+--------------------------------------------------------------------------------+------------
+ 871    | SEPTICEMIA OR SEVERE SEPSIS WITHOUT MV >96 HOURS WITH MCC                      |     577119
+ 291    | HEART FAILURE AND SHOCK WITH MCC                                               |     304694
+ 177    | RESPIRATORY INFECTIONS AND INFLAMMATIONS WITH MCC                              |     141351
+ 193    | SIMPLE PNEUMONIA AND PLEURISY WITH MCC                                         |     136649
+ 872    | SEPTICEMIA OR SEVERE SEPSIS WITHOUT MV >96 HOURS WITHOUT MCC                   |     103998
+ 690    | KIDNEY AND URINARY TRACT INFECTIONS WITHOUT MCC                                |      91493
+ 189    | PULMONARY EDEMA AND RESPIRATORY FAILURE                                        |      89991
+ 392    | ESOPHAGITIS, GASTROENTERITIS AND MISCELLANEOUS DIGESTIVE DISORDERS WITHOUT MCC |      85970
+ 280    | ACUTE MYOCARDIAL INFARCTION, DISCHARGED ALIVE WITH MCC                         |      83841
+ 689    | KIDNEY AND URINARY TRACT INFECTIONS WITH MCC                                   |      79740
+(10 rows)
+
+=== Q2  States by discharge-weighted Medicare payment, 2024, only states with >= 20 hospitals (HAVING)
+ state_abbr | hospitals | discharges | wtd_avg_medicare_payment 
+------------+-----------+------------+--------------------------
+ MD         |        44 |     130650 |                 21742.34
+ CA         |       272 |     462315 |                 20813.52
+ NY         |       125 |     328890 |                 19953.55
+ OR         |        31 |      36581 |                 18545.99
+ MN         |        45 |      74740 |                 17953.44
+ CT         |        25 |      53479 |                 17095.08
+ MA         |        54 |     183218 |                 16807.97
+ UT         |        29 |      23818 |                 16500.94
+ CO         |        47 |      44567 |                 16063.64
+ WA         |        45 |      83621 |                 16002.92
+(10 rows)
+
+=== Q3  Hospital-years by rural-urban class, 2024 (LEFT JOIN so a hospital with no RUCA code would still be counted)
+                                              ruca_class                                              | hospitals 
+------------------------------------------------------------------------------------------------------+-----------
+ Metropolitan area core: primary flow within an urbanized area of 50,000 and greater                  |      1992
+ Micropolitan area core: primary flow within an urban cluster of 10,000 to 49,999                     |       467
+ Small town core: primary flow within an urban cluster of 2,500 to 9,999                              |       168
+ Metropolitan area high commuting: primary flow 30% or more to a urbanized area of 50,000 and greater |        91
+ Secondary flow 30% to <50% to a larger urbanized area of 50,000 and greater                          |        50
+ Secondary flow 30% to <50% to a urbanized area of 50,000 and greater                                 |        37
+ Rural areas: primary flow to a tract outside a urbanized area of 50,000 and greater or UC            |        36
+ Micropolitan high commuting: primary flow 30% or more to a urban cluster of 10,000 to 49,999         |        23
+ Unknown                                                                                              |        12
+ Small town high commuting: primary flow 30% or more to a urban cluster of 2,500 to 9,999             |        11
+ Metropolitan area low commuting: primary flow 10% to <30% to a urbanized area of 50,000 and greater  |         8
+ Secondary flow 30% to <50% to a urban cluster of 10,000 to 49,999                                    |         6
+ Micropolitan low commuting: primary flow 10% to <30% to a urban cluster of 10,000 to 49,999          |         2
+ Small town low commuting: primary flow 10% to <30% to a urban cluster of 2,500 to 9,999              |         2
+ Secondary flow 30% to <50% to a urban cluster of 2,500 to 9,999                                      |         1
+(15 rows)
+
+=== Q4  Annual discharges and year-over-year growth (window function lag, via view)
+ report_year | discharges | prior_year_discharges | yoy_growth_pct 
+-------------+------------+-----------------------+----------------
+        2013 |    7494046 |                       |               
+        2014 |    7327456 |               7494046 |          -2.22
+        2015 |    7354629 |               7327456 |           0.37
+        2016 |    7260982 |               7354629 |          -1.27
+        2017 |    7398125 |               7260982 |           1.89
+        2018 |    7193078 |               7398125 |          -2.77
+        2019 |    6964500 |               7193078 |          -3.18
+        2020 |    5608636 |               6964500 |         -19.47
+        2021 |    5252878 |               5608636 |          -6.34
+        2022 |    5009102 |               5252878 |          -4.64
+        2023 |    4960325 |               5009102 |          -0.97
+        2024 |    4952481 |               4960325 |          -0.16
+(12 rows)
+
+=== Q5  Top 3 hospitals by discharges in each of the 5 largest states, 2024 (RANK window)
+ state_abbr | state_rank |  ccn   |            provider_name            | discharges 
+------------+------------+--------+-------------------------------------+------------
+ CA         |          1 | 050625 | Cedars-Sinai Medical Center         |      15641
+ CA         |          2 | 050441 | Stanford Health Care                |      11829
+ CA         |          3 | 050224 | Hoag Memorial Hospital Presbyterian |       8303
+ FL         |          1 | 100007 | Adventhealth Orlando                |      30767
+ FL         |          2 | 100087 | Sarasota Memorial Hospital          |      16770
+ FL         |          3 | 100088 | Baptist Medical Center Jacksonville |      13224
+ TX         |          1 | 450388 | Methodist Hospital                  |      17711
+ TX         |          2 | 450358 | Houston Methodist Hospital          |      10386
+ TX         |          3 | 450184 | Memorial Hermann Hospital System    |       9946
+ NY         |          1 | 330101 | New York-Presbyterian Hospital      |      27689
+ NY         |          2 | 330214 | Nyu Langone Hospitals               |      26286
+ NY         |          3 | 330393 | Stony Brook University Hospital     |      13318
+ PA         |          1 | 390133 | Lehigh Valley Hospital              |      15219
+ PA         |          2 | 390231 | Jefferson Abington Hospital         |       7942
+ PA         |          3 | 390111 | Hospital Of Univ Of Pennsylvania    |       7272
+(15 rows)
+
+=== Q6  Hospitals that reported in ALL 12 years (relational division via GROUP BY / HAVING)
+ hospitals_in_every_year 
+-------------------------
+                    2730
+(1 row)
+
+=== Q7  Hospitals that reported in 2023 but not in 2024 (anti-join / EXCEPT)
+  ccn   
+--------
+ 010069
+ 010099
+ 010128
+ 010138
+ 010175
+ 040047
+ 040069
+ 050350
+ 050697
+ 050724
+(10 rows)
+
+ dropped_between_2023_and_2024 
+-------------------------------
+                            75
+(1 row)
+
+=== Q8  Largest Medicare payment increases 2023->2024 for DRG 871 (self-join of FACT_IP, >= 50 discharges both years)
+  ccn   |                   provider_name                   | discharges_2023 | discharges_2024 | pay_2023 | pay_2024 | change_pct 
+--------+---------------------------------------------------+-----------------+-----------------+----------+----------+------------
+ 210044 | Greater Baltimore Medical Center                  |             426 |             193 | 18536.77 | 24966.35 |       34.7
+ 050110 | Lompoc Valley Medical Center                      |              60 |              72 | 16995.65 | 22616.82 |       33.1
+ 210035 | University Of Md Charles Regional  Medical Center |             420 |             502 | 21549.23 | 28361.70 |       31.6
+ 330074 | F F Thompson Hospital                             |              83 |              81 | 11927.75 | 14964.26 |       25.5
+ 450604 | Hill Country Memorial Hospital                    |              96 |             127 | 13948.51 | 17507.97 |       25.5
+ 330153 | Ellis Hospital                                    |             268 |             373 | 13533.94 | 16968.22 |       25.4
+ 050281 | Alhambra Hospital Medical Center                  |             146 |             141 | 15318.12 | 19153.85 |       25.0
+ 330277 | Corning Hospital                                  |              88 |             100 | 11527.57 | 14398.52 |       24.9
+ 470005 | Rutland Regional Medical Center                   |             213 |             162 |  8533.03 | 10596.88 |       24.2
+ 050132 | San Gabriel Valley Medical Center                 |             389 |             326 | 15377.22 | 19061.98 |       24.0
+(10 rows)
+
+=== Q9  Ten most extreme high-payment anomalies, 2024 (view with Z-scores)
+  ccn   |                 provider_name                  | state_abbr | drg_cd | discharges | medicare_payment | peer_benchmark | deviation_pct |   z   
+--------+------------------------------------------------+------------+--------+------------+------------------+----------------+---------------+-------
+ 210064 | Levindale Hebrew Geriatric Center And Hospital | MD         | 189    |         27 |        153643.85 |        9397.66 |        1534.9 | 10.26
+ 450289 | Harris Health                                  | TX         | 291    |         46 |        121091.72 |        9706.51 |        1147.5 | 10.13
+ 450289 | Harris Health                                  | TX         | 189    |         30 |        124146.23 |        9397.66 |        1221.0 |  9.48
+ 450289 | Harris Health                                  | TX         | 871    |         51 |        128891.16 |       14808.63 |         770.4 |  9.00
+ 210038 | University Of Md Medical Center Midtown Campus | MD         | 189    |         30 |         91843.93 |        9397.66 |         877.3 |  8.37
+ 450015 | Parkland Health And Hospital System            | TX         | 690    |         31 |         46324.03 |        5734.89 |         707.8 |  8.03
+ 450015 | Parkland Health And Hospital System            | TX         | 872    |         46 |         47160.37 |        7324.59 |         543.9 |  7.70
+ 450015 | Parkland Health And Hospital System            | TX         | 193    |         25 |         52333.76 |        9619.95 |         444.0 |  7.63
+ 450015 | Parkland Health And Hospital System            | TX         | 641    |         27 |         44392.81 |        5595.58 |         693.4 |  7.61
+ 140124 | John H Stroger Jr Hospital                     | IL         | 291    |         70 |         60722.51 |        9706.51 |         525.6 |  7.36
+(10 rows)
+
+=== Q10 Range query: very high charges but low Medicare payment, 2024 (optimizer focus)
+ observations | discharges 
+--------------+------------
+           14 |        315
+(1 row)
+
+=== Q11 Hospitals whose weighted Medicare payment is above the national figure, 2024 (subquery on a view)
+ hospitals_above_national | hospitals_total 
+--------------------------+-----------------
+                      708 |            2906
+(1 row)
+
+=== Q12 Running total of discharges and 3-year moving average (window frame)
+ report_year | discharges | cumulative_discharges | moving_avg_3y 
+-------------+------------+-----------------------+---------------
+        2013 |    7494046 |               7494046 |       7494046
+        2014 |    7327456 |              14821502 |       7410751
+        2015 |    7354629 |              22176131 |       7392044
+        2016 |    7260982 |              29437113 |       7314356
+        2017 |    7398125 |              36835238 |       7337912
+        2018 |    7193078 |              44028316 |       7284062
+        2019 |    6964500 |              50992816 |       7185234
+        2020 |    5608636 |              56601452 |       6588738
+        2021 |    5252878 |              61854330 |       5942005
+        2022 |    5009102 |              66863432 |       5290205
+        2023 |    4960325 |              71823757 |       5074102
+        2024 |    4952481 |              76776238 |       4973969
+(12 rows)
+
+=== Q13 Discharges of the five largest DRGs by year (conditional aggregation / pivot)
+ report_year | drg_871 | drg_291 | drg_177 | drg_193 | drg_872 
+-------------+---------+---------+---------+---------+---------
+        2013 |  403847 |  191247 |   66604 |  139287 |  125409
+        2014 |  456845 |  203734 |   63497 |  135043 |  139064
+        2015 |  531272 |  224914 |   67404 |  141740 |  151363
+        2016 |  546792 |  258379 |   66791 |  131690 |  151833
+        2017 |  607584 |  371077 |   63366 |  113834 |  158792
+        2018 |  622866 |  385471 |   73327 |  161813 |  159074
+        2019 |  608429 |  394926 |   73479 |  149036 |  151210
+        2020 |  591720 |  303430 |  324669 |  114641 |  115964
+        2021 |  538823 |  310937 |  362952 |   84232 |  106722
+        2022 |  550306 |  324750 |  275104 |  120805 |   97731
+        2023 |  561795 |  319702 |  166662 |  125793 |  104379
+        2024 |  577119 |  304694 |  141351 |  136649 |  103998
+(12 rows)
+
+=== Q14 Data-quality check: ZIP-years with no RUCA code (NULL handling)
+ report_year | zip_years_without_ruca 
+-------------+------------------------
+        2013 |                      2
+        2014 |                      1
+        2015 |                      1
+        2016 |                      1
+        2017 |                      1
+        2022 |                      6
+        2023 |                      1
+(7 rows)
+
