@@ -1,0 +1,128 @@
+Pager usage is off.
+SET
+CREATE FUNCTION
+SELECT 806846
+CREATE INDEX
+CREATE INDEX
+ANALYZE
+
+== Stale state: what the catalog believes vs what the table now holds (after the bulk load) ==
+                       item                       | value  
+--------------------------------------------------+--------
+ rows (reltuples from last ANALYZE)               | 806846
+ distinct report_year values known to the planner |      4
+(2 rows)
+
+INSERT 0 1324286
+          item          |  value  
+------------------------+---------
+ rows actually in table | 2131132
+(1 row)
+
+CREATE TABLE
+INSERT 0 7
+CREATE TABLE
+DO
+
+== PLAN A (STALE): join of the 2024 rows to provider_year ==
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=10.52..10.53 rows=1 width=16) (actual rows=1.00 loops=1)
+   Buffers: shared hit=291740 read=19, local hit=897 read=1566 written=1
+   ->  Nested Loop  (cost=0.72..10.51 rows=1 width=4) (actual rows=145879.00 loops=1)
+         Buffers: shared hit=291740 read=19, local hit=897 read=1566 written=1
+         ->  Index Scan using fs_year_idx on fs f  (cost=0.43..6.20 rows=1 width=13) (actual rows=145879.00 loops=1)
+               Index Cond: (report_year = 2024)
+               Index Searches: 1
+               Buffers: local hit=897 read=1566 written=1
+         ->  Index Only Scan using provider_year_pkey on provider_year p  (cost=0.29..4.31 rows=1 width=9) (actual rows=1.00 loops=145879)
+               Index Cond: ((report_year = 2024) AND (ccn = f.ccn))
+               Heap Fetches: 0
+               Index Searches: 145879
+               Buffers: shared hit=291740 read=19
+ Planning:
+   Buffers: shared hit=111 read=3
+ Planning Time: 1.072 ms
+ Execution Time: 184.871 ms
+(17 rows)
+
+
+== PLAN B (STALE): range scan, charge >= old p75 (stale histogram says ~25% of rows) ==
+                                                        QUERY PLAN                                                         
+---------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=44158.97..44158.98 rows=1 width=8) (actual rows=1.00 loops=1)
+   Buffers: local read=24581 written=1
+   ->  Bitmap Heap Scan on fs  (cost=14718.76..42831.77 rows=530881 width=4) (actual rows=718160.00 loops=1)
+         Recheck Cond: (avg_covered_charge >= 62917.645161)
+         Heap Blocks: exact=21284
+         Buffers: local read=24581 written=1
+         ->  Bitmap Index Scan on fs_charge_idx  (cost=0.00..14586.04 rows=530881 width=0) (actual rows=718160.00 loops=1)
+               Index Cond: (avg_covered_charge >= 62917.645161)
+               Index Searches: 1
+               Buffers: local read=3297 written=1
+ Planning Time: 0.037 ms
+ Execution Time: 155.687 ms
+(12 rows)
+
+ANALYZE
+UPDATE 7
+
+== PLAN A (FRESH): same join ==
+                                                                     QUERY PLAN                                                                     
+----------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=26288.57..26288.58 rows=1 width=16) (actual rows=1.00 loops=1)
+   Buffers: shared hit=19, local read=1626 written=1
+   ->  Hash Join  (cost=1940.46..25666.75 rows=124364 width=4) (actual rows=145879.00 loops=1)
+         Hash Cond: (f.ccn = p.ccn)
+         Buffers: shared hit=19, local read=1626 written=1
+         ->  Bitmap Heap Scan on fs f  (cost=1792.72..25128.24 rows=148682 width=13) (actual rows=145879.00 loops=1)
+               Recheck Cond: (report_year = 2024)
+               Heap Blocks: exact=1481
+               Buffers: local read=1626 written=1
+               ->  Bitmap Index Scan on fs_year_idx  (cost=0.00..1755.55 rows=148682 width=0) (actual rows=145879.00 loops=1)
+                     Index Cond: (report_year = 2024)
+                     Index Searches: 1
+                     Buffers: local read=145
+         ->  Hash  (cost=111.30..111.30 rows=2915 width=9) (actual rows=2906.00 loops=1)
+               Buckets: 4096  Batches: 1  Memory Usage: 149kB
+               Buffers: shared hit=19
+               ->  Index Only Scan using provider_year_pkey on provider_year p  (cost=0.29..111.30 rows=2915 width=9) (actual rows=2906.00 loops=1)
+                     Index Cond: (report_year = 2024)
+                     Heap Fetches: 0
+                     Index Searches: 1
+                     Buffers: shared hit=19
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.145 ms
+ Execution Time: 30.551 ms
+(25 rows)
+
+
+== PLAN B (FRESH): same range scan ==
+                                           QUERY PLAN                                            
+-------------------------------------------------------------------------------------------------
+ Aggregate  (cost=49899.89..49899.90 rows=1 width=8) (actual rows=1.00 loops=1)
+   Buffers: local read=21477
+   ->  Seq Scan on fs  (cost=0.00..48116.15 rows=713496 width=4) (actual rows=718160.00 loops=1)
+         Filter: (avg_covered_charge >= 62917.645161)
+         Rows Removed by Filter: 1412972
+         Buffers: local read=21477
+ Planning Time: 0.037 ms
+ Execution Time: 227.884 ms
+(8 rows)
+
+
+== Estimated vs actual rows, stale and fresh statistics (err = estimate / actual) ==
+               label                | actual  | est_stale | est_fresh | err_stale | err_fresh 
+------------------------------------+---------+-----------+-----------+-----------+-----------
+ charge >= old p50                  | 1283660 |   1064882 |   1280305 |     0.830 |     0.997
+ charge >= old p75                  |  718160 |    530881 |    713496 |     0.739 |     0.994
+ charge >= $100,000                 |  377225 |    257393 |    379955 |     0.682 |     1.007
+ charge >= old p90                  |  322871 |    214125 |    326487 |     0.663 |     1.011
+ year = 2013                        |  207896 |    541235 |    205370 |     2.603 |     0.988
+ year = 2024                        |  145879 |         1 |    148682 |     0.000 |     1.019
+ year = 2024 AND charge >= $100,000 |   41637 |         1 |     26508 |     0.000 |     0.637
+(7 rows)
+
+
+Done (temp tables vanish when the session ends; fact_ip statistics were never changed).

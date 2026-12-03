@@ -1,0 +1,216 @@
+Pager usage is off.
+SET
+VACUUM
+
+== 0. Inputs: rows and heap pages of each year ==
+ report_year | row_count | heap_pages 
+-------------+-----------+------------
+        2023 |    146427 |       1501
+        2024 |    145879 |       1481
+(2 rows)
+
+
+== 0b. True join size (pairs present in both years) ==
+ matching_pairs 
+----------------
+         117812
+(1 row)
+
+
+== 1. Planner default ==
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=57098.35..57098.36 rows=1 width=40) (actual rows=1.00 loops=1)
+   Buffers: shared hit=3328 read=1, temp read=726 written=726
+   ->  Hash Join  (cost=29873.03..56460.60 rows=63774 width=18) (actual rows=117812.00 loops=1)
+         Hash Cond: ((a.ccn = b.ccn) AND (a.drg_cd = b.drg_cd))
+         Buffers: shared hit=3328 read=1, temp read=726 written=726
+         ->  Bitmap Heap Scan on fact_ip a  (cost=1802.29..25076.19 rows=145272 width=20) (actual rows=146427.00 loops=1)
+               Recheck Cond: (report_year = 2023)
+               Heap Blocks: exact=1501
+               Buffers: shared hit=1676
+               ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1765.97 rows=145272 width=0) (actual rows=146427.00 loops=1)
+                     Index Cond: (report_year = 2023)
+                     Index Searches: 1
+                     Buffers: shared hit=175
+         ->  Hash  (cost=25056.37..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+               Buckets: 131072  Batches: 2  Memory Usage: 4760kB
+               Buffers: shared hit=1652 read=1, temp written=361
+               ->  Bitmap Heap Scan on fact_ip b  (cost=1792.24..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+                     Recheck Cond: (report_year = 2024)
+                     Heap Blocks: exact=1481
+                     Buffers: shared hit=1652 read=1
+                     ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1756.11 rows=144491 width=0) (actual rows=145879.00 loops=1)
+                           Index Cond: (report_year = 2024)
+                           Index Searches: 1
+                           Buffers: shared hit=171 read=1
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.328 ms
+ Execution Time: 115.255 ms
+(28 rows)
+
+
+== 2. Hash join forced ==
+SET
+SET
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=57098.35..57098.36 rows=1 width=40) (actual rows=1.00 loops=1)
+   Buffers: shared hit=3329, temp read=726 written=726
+   ->  Hash Join  (cost=29873.03..56460.60 rows=63774 width=18) (actual rows=117812.00 loops=1)
+         Hash Cond: ((a.ccn = b.ccn) AND (a.drg_cd = b.drg_cd))
+         Buffers: shared hit=3329, temp read=726 written=726
+         ->  Bitmap Heap Scan on fact_ip a  (cost=1802.29..25076.19 rows=145272 width=20) (actual rows=146427.00 loops=1)
+               Recheck Cond: (report_year = 2023)
+               Heap Blocks: exact=1501
+               Buffers: shared hit=1676
+               ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1765.97 rows=145272 width=0) (actual rows=146427.00 loops=1)
+                     Index Cond: (report_year = 2023)
+                     Index Searches: 1
+                     Buffers: shared hit=175
+         ->  Hash  (cost=25056.37..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+               Buckets: 131072  Batches: 2  Memory Usage: 4760kB
+               Buffers: shared hit=1653, temp written=361
+               ->  Bitmap Heap Scan on fact_ip b  (cost=1792.24..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+                     Recheck Cond: (report_year = 2024)
+                     Heap Blocks: exact=1481
+                     Buffers: shared hit=1653
+                     ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1756.11 rows=144491 width=0) (actual rows=145879.00 loops=1)
+                           Index Cond: (report_year = 2024)
+                           Index Searches: 1
+                           Buffers: shared hit=172
+ Planning Time: 0.182 ms
+ Execution Time: 112.918 ms
+(26 rows)
+
+RESET
+RESET
+
+== 3. Sort-merge join forced (inputs are sorted first) ==
+SET
+SET
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=84367.00..84367.01 rows=1 width=40) (actual rows=1.00 loops=1)
+   Buffers: shared hit=3329, temp read=1095 written=1099
+   ->  Merge Join  (cost=80918.30..83729.26 rows=63774 width=18) (actual rows=117812.00 loops=1)
+         Merge Cond: ((a.ccn = b.ccn) AND (a.drg_cd = b.drg_cd))
+         Buffers: shared hit=3329, temp read=1095 written=1099
+         ->  Sort  (cost=40514.10..40877.28 rows=145272 width=20) (actual rows=146427.00 loops=1)
+               Sort Key: a.ccn, a.drg_cd
+               Sort Method: external merge  Disk: 4384kB
+               Buffers: shared hit=1676, temp read=548 written=550
+               ->  Bitmap Heap Scan on fact_ip a  (cost=1802.29..25076.19 rows=145272 width=20) (actual rows=146427.00 loops=1)
+                     Recheck Cond: (report_year = 2023)
+                     Heap Blocks: exact=1501
+                     Buffers: shared hit=1676
+                     ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1765.97 rows=145272 width=0) (actual rows=146427.00 loops=1)
+                           Index Cond: (report_year = 2023)
+                           Index Searches: 1
+                           Buffers: shared hit=175
+         ->  Sort  (cost=40404.20..40765.43 rows=144491 width=20) (actual rows=145878.00 loops=1)
+               Sort Key: b.ccn, b.drg_cd
+               Sort Method: external merge  Disk: 4376kB
+               Buffers: shared hit=1653, temp read=547 written=549
+               ->  Bitmap Heap Scan on fact_ip b  (cost=1792.24..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+                     Recheck Cond: (report_year = 2024)
+                     Heap Blocks: exact=1481
+                     Buffers: shared hit=1653
+                     ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1756.11 rows=144491 width=0) (actual rows=145879.00 loops=1)
+                           Index Cond: (report_year = 2024)
+                           Index Searches: 1
+                           Buffers: shared hit=172
+ Planning Time: 0.268 ms
+ Execution Time: 412.036 ms
+(31 rows)
+
+
+== 4. Sort-merge join, no sort step: read both years in primary-key order (report_year, ccn, drg_cd) ==
+SET
+SET
+SET
+                                                             QUERY PLAN                                                             
+------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=89163.95..89163.96 rows=1 width=40) (actual rows=1.00 loops=1)
+   Buffers: shared hit=6078
+   ->  Merge Join  (cost=0.86..88526.21 rows=63774 width=18) (actual rows=117812.00 loops=1)
+         Merge Cond: ((a.ccn = b.ccn) AND (a.drg_cd = b.drg_cd))
+         Buffers: shared hit=6078
+         ->  Index Scan using fact_ip_pkey on fact_ip a  (cost=0.43..43234.91 rows=145272 width=20) (actual rows=146427.00 loops=1)
+               Index Cond: (report_year = 2023)
+               Index Searches: 1
+               Buffers: shared hit=3030
+         ->  Index Scan using fact_ip_pkey on fact_ip b  (cost=0.43..43204.74 rows=144491 width=20) (actual rows=145878.00 loops=1)
+               Index Cond: (report_year = 2024)
+               Index Searches: 1
+               Buffers: shared hit=3048
+ Planning Time: 0.277 ms
+ Execution Time: 107.726 ms
+(15 rows)
+
+RESET
+RESET
+RESET
+RESET
+RESET
+
+== 5. Nested loop forced (index probe on the primary key for each 2023 row) ==
+SET
+SET
+                                                            QUERY PLAN                                                            
+----------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=184924.39..184924.40 rows=1 width=40) (actual rows=1.00 loops=1)
+   Buffers: shared hit=557100 read=2
+   ->  Nested Loop  (cost=1792.68..184286.65 rows=63774 width=18) (actual rows=117812.00 loops=1)
+         Buffers: shared hit=557100 read=2
+         ->  Bitmap Heap Scan on fact_ip b  (cost=1792.24..25056.37 rows=144491 width=20) (actual rows=145879.00 loops=1)
+               Recheck Cond: (report_year = 2024)
+               Heap Blocks: exact=1481
+               Buffers: shared hit=1653
+               ->  Bitmap Index Scan on fact_ip_drg_idx  (cost=0.00..1756.11 rows=144491 width=0) (actual rows=145879.00 loops=1)
+                     Index Cond: (report_year = 2024)
+                     Index Searches: 1
+                     Buffers: shared hit=172
+         ->  Memoize  (cost=0.44..1.29 rows=1 width=20) (actual rows=0.81 loops=145879)
+               Cache Key: b.ccn, b.drg_cd
+               Cache Mode: logical
+               Hits: 0  Misses: 145879  Evictions: 74425  Overflows: 0  Memory Usage: 8193kB
+               Buffers: shared hit=555447 read=2
+               ->  Index Scan using fact_ip_pkey on fact_ip a  (cost=0.43..1.28 rows=1 width=20) (actual rows=0.81 loops=145879)
+                     Index Cond: ((report_year = 2023) AND (ccn = b.ccn) AND (drg_cd = b.drg_cd))
+                     Index Searches: 145879
+                     Buffers: shared hit=555447 read=2
+ Planning Time: 0.176 ms
+ Execution Time: 409.732 ms
+(23 rows)
+
+RESET
+RESET
+
+== 6. Hash join vs work_mem ==
+CREATE TABLE
+SET
+SET
+DO
+RESET
+RESET
+RESET
+ work_mem | batches | hash_table_kb | temp_blocks_written | exec_ms 
+----------+---------+---------------+---------------------+---------
+ 64kB     |      32 |           298 |                1432 |     171
+ 256kB    |      32 |           298 |                1432 |     165
+ 1MB      |       8 |          1194 |                1274 |     137
+ 4MB      |       2 |          4760 |                 726 |     118
+ 64MB     |       1 |          9535 |                   0 |      97
+(5 rows)
+
+
+== 7. Textbook block-I/O formulas (M = 100 memory pages assumed) ==
+ pages_2023 | pages_2024 | memory_pages | block_nested_loop | index_nested_loop_height3 | grace_hash | sort_merge_if_b_lt_m2 
+------------+------------+--------------+-------------------+---------------------------+------------+-----------------------
+       1501 |       1481 |          100 |             25197 |                    440782 |       8946 |                  8946
+(1 row)
+
+
+Done.
